@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic import Field as PydField
 
 DocType = Literal["bank_statement", "invoice"]
@@ -171,6 +171,11 @@ class Invoice(BaseModel):
     total: Field = PydField(default_factory=Field)
 
 
+_DATA_MODELS: dict[str, type[BankStatement] | type[Invoice]] = {
+    "bank_statement": BankStatement,
+    "invoice": Invoice,
+}
+
 CheckStatus = Literal["pass", "fail", "skipped"]
 
 
@@ -199,3 +204,26 @@ class ExtractionResult(BaseModel):
     data: BankStatement | Invoice
     checks: list[CheckResult] = PydField(default_factory=list)
     warnings: list[ResultWarning] = PydField(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _data_matches_document_type(cls, values: Any) -> Any:
+        """Parse ``data`` with the model named by ``document_type``.
+
+        Without this, loading a saved invoice result could silently pick ``BankStatement``
+        (every field has a default), losing the invoice fields.
+        """
+        if not isinstance(values, dict):
+            return values
+        data_cls = _DATA_MODELS.get(str(values.get("document_type")))
+        data = values.get("data")
+        if data_cls is None or data is None:
+            return values
+        if isinstance(data, dict):
+            unknown = sorted(set(data) - set(data_cls.model_fields))
+            if unknown:
+                raise ValueError(f"data has fields that {data_cls.__name__} does not: {unknown}")
+            return {**values, "data": data_cls.model_validate(data)}
+        if isinstance(data, BaseModel) and not isinstance(data, data_cls):
+            raise ValueError(f"document_type {values['document_type']!r} needs {data_cls.__name__}")
+        return values

@@ -3,7 +3,14 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from finsieve.schema import RawInvoice, RawStatement, model_schema
+from finsieve.schema import (
+    ExtractionResult,
+    Field,
+    Invoice,
+    RawInvoice,
+    RawStatement,
+    model_schema,
+)
 from tests.conftest import GOOD_INVOICE, GOOD_STATEMENT
 
 
@@ -39,3 +46,42 @@ def test_wrong_types_are_rejected() -> None:
         RawStatement.model_validate({"transactions": "not a list"})
     with pytest.raises(ValidationError):
         RawInvoice.model_validate({"total": {"value": {"nested": "object"}}})
+
+
+def test_invoice_result_round_trips_as_invoice() -> None:
+    res = ExtractionResult(
+        document_type="invoice",
+        file="a.pdf",
+        pages=1,
+        ocr_backend="x",
+        model="m",
+        data=Invoice(total=Field(value="9.99")),
+    )
+    back = ExtractionResult.model_validate_json(res.model_dump_json())
+    assert isinstance(back.data, Invoice) and back.data.total.value == "9.99"
+
+
+def test_result_rejects_data_that_does_not_match_document_type() -> None:
+    with pytest.raises(ValidationError):
+        ExtractionResult.model_validate(
+            {
+                "document_type": "invoice",
+                "file": "a",
+                "pages": 1,
+                "ocr_backend": "x",
+                "model": "m",
+                "data": {"transactions": []},
+            }
+        )
+
+
+def test_result_rejects_model_instance_of_the_wrong_type() -> None:
+    with pytest.raises(ValidationError, match="needs BankStatement"):
+        ExtractionResult(
+            document_type="bank_statement",
+            file="a",
+            pages=1,
+            ocr_backend="x",
+            model="m",
+            data=Invoice(),
+        )
