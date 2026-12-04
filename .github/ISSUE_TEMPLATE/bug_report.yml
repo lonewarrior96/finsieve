@@ -1,0 +1,35 @@
+name: Bug report
+description: Something extracted wrong, crashed, or behaved unexpectedly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach a real statement, invoice or any document with personal or business data.**
+        Reproduce with a synthetic document (see `scripts/bench.py make`) or describe the layout.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or code
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output (JSON excerpt or error message, with private values removed)
+      render: shell
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "`finsieve --version`, Python version, OS, Ollama version and model name"
+    validations:
+      required: true

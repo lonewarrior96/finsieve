@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest a field, document type, OCR backend or check
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Optional. finsieve stays small, local-only and free of paid APIs.

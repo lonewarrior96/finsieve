@@ -8,13 +8,39 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: python -m pip install -e '.[dev]'
+      - name: Ruff
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: mypy
+        run: mypy
+
+  test:
+    # No model server in CI: every model call is mocked. RapidOCR runs for real on CPU.
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - os: macos-latest
+            python-version: "3.12"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,14 +48,42 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install system libraries for OpenCV (used by RapidOCR)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
       - name: Install
         run: python -m pip install -e '.[dev]'
-      - name: Lint
-        run: |
-          ruff check .
-          ruff format --check .
-      - name: Type check
-        run: mypy
       - name: Test
         run: pytest -q
+
+  lowest-deps:
+    # The oldest versions pyproject.toml allows, so the floors stay honest.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install system libraries for OpenCV (used by RapidOCR)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+      - name: Install lowest direct dependencies
+        run: |
+          uv venv -p 3.10
+          uv pip install --resolution lowest-direct -e .
+          uv pip install pytest reportlab
+      - name: Test
+        run: uv run --no-sync pytest -q
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+      - name: Install the wheel in a clean venv and run the CLI
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+          uv venv -p 3.12 /tmp/wheel-venv
+          VIRTUAL_ENV=/tmp/wheel-venv uv pip install dist/*.whl
+          /tmp/wheel-venv/bin/finsieve --version
+          /tmp/wheel-venv/bin/finsieve extract --help

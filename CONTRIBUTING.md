@@ -28,6 +28,9 @@ pytest
 - **Only synthetic documents.** Never add real statements, invoices, IDs or any document that
   belongs to a real person or company, even redacted.
 - Generate fixtures with `scripts/make_fixtures.py` (all names and numbers invented).
+- To measure a change against a real local model, use the synthetic benchmark:
+  `python scripts/bench.py make` then `python scripts/bench.py run --model <ollama-model>`.
+  Quote its numbers as synthetic-only.
 
 ## New OCR backends or models
 
