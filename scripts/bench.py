@@ -29,7 +29,7 @@ from finsieve.parsing import parse_amount, parse_date
 FOOTER = "SYNTHETIC TEST DOCUMENT - all names and numbers are invented."
 
 # Deliberately made-up words, so generated names do not belong to a real institution.
-_BANK_WORDS = ["Quillfern", "Mossgate", "Tidewick", "Brackenholt", "Fernwhistle", "Corvale"]
+_BANK_WORDS = ["Quillfern", "Pebblewick", "Tidewick", "Brackenholt", "Fernwhistle", "Thistlecombe"]
 _BANK_KINDS = ["Savings Bank", "Mutual Bank", "Credit Union", "Bank"]
 _FIRST = ["Jordan", "Avery", "Robin", "Sam", "Noor", "Kiran", "Mika", "Tess", "Ravi", "Lena"]
 _LAST = ["Example", "Sample", "Placeholder", "Testwell", "Mockford", "Dummett"]
