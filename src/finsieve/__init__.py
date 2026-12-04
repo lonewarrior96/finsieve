@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 from finsieve.extract import extract, extract_from_lines
 from finsieve.llm import OllamaChat

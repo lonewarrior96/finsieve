@@ -92,7 +92,7 @@ def make_statement(path: Path) -> dict[str, object]:
     y -= 18
     rows_out = []
     credits = debits = Decimal(0)
-    for date, desc, debit, credit in s["rows"]:  # type: ignore[attr-defined]
+    for date, desc, debit, credit in s["rows"]:
         if debit:
             bal -= Decimal(debit)
             debits += Decimal(debit)
