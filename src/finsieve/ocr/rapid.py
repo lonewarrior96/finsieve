@@ -15,14 +15,17 @@ class RapidOcrBackend:
 
     name = "rapidocr"
 
-    def __init__(self, engine: Any | None = None) -> None:
+    def __init__(self, engine: Any | None = None, quiet: bool = True) -> None:
         self._engine = engine
+        self.quiet = quiet
 
     def _get_engine(self) -> Any:
         if self._engine is None:
             from rapidocr import RapidOCR  # imported lazily: model load takes a moment
 
-            self._engine = RapidOCR()
+            # RapidOCR logs every model load at INFO on its own stderr handler.
+            params = {"Global.log_level": "warning"} if self.quiet else None
+            self._engine = RapidOCR(params=params)
         return self._engine
 
     def read_page(self, image: Image, page: int) -> OcrPage:

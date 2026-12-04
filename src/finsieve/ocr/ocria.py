@@ -35,7 +35,7 @@ from typing import Any, Literal
 import httpx
 from PIL.Image import Image
 
-from finsieve.ocr.base import OcrPage, OcrSpan
+from finsieve.ocr.base import OcrError, OcrPage, OcrSpan
 
 OCRIA_LICENSE_NAME = "OCRia-1 Model and Code License (ocria-1-license, modified OpenRAIL-M)"
 OCRIA_LICENSE_URL = "https://huggingface.co/llamaindex/OCRia-1/blob/main/LICENSE"
@@ -96,6 +96,22 @@ class OcriaBackend:
         if warn:
             print(f"WARNING: {OCRIA_WARNING}", file=sys.stderr)
 
+    def _post(self, path: str, body: dict[str, Any]) -> Any:
+        """POST and return the decoded JSON, turning every transport failure into OcrError."""
+        try:
+            resp = self._client.post(f"{self.url}{path}", json=body)
+        except httpx.HTTPError as exc:
+            raise OcrError(f"cannot reach the OCRia server at {self.url}: {exc}") from exc
+        if resp.status_code >= 400:
+            raise OcrError(
+                f"OCRia server returned HTTP {resp.status_code}: {resp.text[:300]} "
+                f"(is the model {self.model!r} installed?)"
+            )
+        try:
+            return resp.json()
+        except ValueError as exc:
+            raise OcrError(f"OCRia server reply was not JSON: {resp.text[:200]!r}") from exc
+
     def _call_ollama(self, b64: str) -> str:
         body: dict[str, Any] = {
             "model": self.model,
@@ -104,9 +120,11 @@ class OcriaBackend:
             "think": False,
             "options": {"temperature": 0, "num_ctx": 32768},
         }
-        resp = self._client.post(f"{self.url}/api/chat", json=body)
-        resp.raise_for_status()
-        return str(resp.json()["message"]["content"])
+        reply = self._post("/api/chat", body)
+        try:
+            return str(reply["message"]["content"])
+        except (KeyError, TypeError) as exc:
+            raise OcrError(f"unexpected reply from OCRia server: {str(reply)[:200]}") from exc
 
     def _call_llamacpp(self, b64: str) -> str:
         body: dict[str, Any] = {
@@ -123,9 +141,11 @@ class OcriaBackend:
             ],
             "chat_template_kwargs": {"enable_thinking": False},
         }
-        resp = self._client.post(f"{self.url}/v1/chat/completions", json=body)
-        resp.raise_for_status()
-        return str(resp.json()["choices"][0]["message"]["content"])
+        reply = self._post("/v1/chat/completions", body)
+        try:
+            return str(reply["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError) as exc:
+            raise OcrError(f"unexpected reply from OCRia server: {str(reply)[:200]}") from exc
 
     def read_page(self, image: Image, page: int) -> OcrPage:
         b64 = _png_b64(image)

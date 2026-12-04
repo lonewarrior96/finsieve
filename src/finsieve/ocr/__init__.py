@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from finsieve.ocr.base import OcrBackend, OcrPage, OcrSpan
+from finsieve.ocr.base import OcrBackend, OcrError, OcrPage, OcrSpan
 
 BACKENDS = ("rapidocr", "ocria")
 
@@ -22,4 +22,4 @@ def get_backend(name: str, **kwargs: Any) -> OcrBackend:
     raise ValueError(f"unknown OCR backend {name!r}; choose one of {', '.join(BACKENDS)}")
 
 
-__all__ = ["BACKENDS", "OcrBackend", "OcrPage", "OcrSpan", "get_backend"]
+__all__ = ["BACKENDS", "OcrBackend", "OcrError", "OcrPage", "OcrSpan", "get_backend"]

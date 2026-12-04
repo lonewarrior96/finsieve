@@ -1,5 +1,8 @@
 """Runs the real RapidOCR engine on the synthetic PDFs. Slower; deselect with -m 'not ocr'."""
 
+import subprocess
+import sys
+
 import pytest
 
 from finsieve.documents import load_pages
@@ -36,3 +39,19 @@ def test_load_pages_rejects_unknown_type(tmp_path) -> None:  # type: ignore[no-u
     p.write_text("x")
     with pytest.raises(ValueError, match="unsupported"):
         load_pages(p)
+
+
+@pytest.mark.parametrize(("quiet", "logs"), [(True, False), (False, True)])
+def test_rapidocr_logging_follows_quiet(quiet: bool, logs: bool) -> None:
+    # A fresh interpreter: RapidOCR binds its log handler to sys.stderr at import time, which
+    # pytest's own capturing would otherwise hide.
+    code = (
+        "from finsieve.documents import load_pages\n"
+        "from finsieve.ocr import get_backend\n"
+        f"page = load_pages({str(FIXTURES / 'synthetic_invoice.pdf')!r}, dpi=72)[0]\n"
+        f"get_backend('rapidocr', quiet={quiet}).read_page(page, 1)\n"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=120
+    )
+    assert ("[RapidOCR]" in out.stderr + out.stdout) is logs

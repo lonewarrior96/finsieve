@@ -16,6 +16,10 @@ from PIL.Image import Image
 PixelBox = tuple[float, float, float, float]
 
 
+class OcrError(RuntimeError):
+    """The OCR engine or OCR model server failed."""
+
+
 @dataclass(frozen=True)
 class OcrSpan:
     """A run of text that the OCR engine read, with its box in page pixels if known."""

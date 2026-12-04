@@ -10,9 +10,19 @@ from collections.abc import Sequence
 from finsieve import __version__
 from finsieve.extract import extract
 from finsieve.llm import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, ChatModel, LLMError, OllamaChat
-from finsieve.ocr import BACKENDS, OcrBackend, get_backend
+from finsieve.ocr import BACKENDS, OcrBackend, OcrError, get_backend
 from finsieve.parsing import mask_account
 from finsieve.schema import DOC_TYPES, ResultWarning
+
+
+def _positive_int(text: str) -> int:
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if n <= 0:
+        raise argparse.ArgumentTypeError(f"must be greater than 0, got {n}")
+    return n
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -30,8 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--model", default=DEFAULT_MODEL, help=f"Ollama model (default {DEFAULT_MODEL})")
     e.add_argument("--ollama-url", default=DEFAULT_OLLAMA_URL)
     e.add_argument("--vision", action="store_true", help="also send page images to the model")
-    e.add_argument("--dpi", type=int, default=200)
-    e.add_argument("--max-pages", type=int, default=20)
+    e.add_argument("--dpi", type=_positive_int, default=200)
+    e.add_argument("--max-pages", type=_positive_int, default=20)
     e.add_argument(
         "--monthfirst", action="store_true", help="read 03/05/2026 as 5 March (default: 3 May)"
     )
@@ -52,7 +62,7 @@ def make_ocr(args: argparse.Namespace) -> OcrBackend:
             model=args.ocria_model,
             transport=args.ocria_transport,
         )
-    return get_backend(args.ocr)
+    return get_backend(args.ocr, quiet=not args.verbose)
 
 
 def make_llm(args: argparse.Namespace) -> ChatModel:
@@ -68,6 +78,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     extra: list[ResultWarning] = []
     try:
+        llm = make_llm(args)
+        # Fail before the (slow) OCR step if the model server is down or the model is missing.
+        ensure_ready = getattr(llm, "ensure_ready", None)
+        if callable(ensure_ready):
+            ensure_ready()
         ocr = make_ocr(args)
         if args.ocr == "ocria":
             from finsieve.ocr.ocria import OCRIA_WARNING
@@ -77,7 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.file,
             args.doc_type,
             ocr,
-            make_llm(args),
+            llm,
             dpi=args.dpi,
             max_pages=args.max_pages,
             send_images=args.vision,
@@ -90,6 +105,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     except LLMError as exc:
         print(f"finsieve: model error: {exc}", file=sys.stderr)
+        return 1
+    except OcrError as exc:
+        print(f"finsieve: OCR error: {exc}", file=sys.stderr)
         return 1
     if args.mask_account and hasattr(result.data, "account_number"):
         acct = result.data.account_number

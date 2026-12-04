@@ -48,6 +48,28 @@ class OllamaChat:
         self.think = think
         self._client = client or httpx.Client(timeout=timeout)
 
+    def _post(self, path: str, body: dict[str, Any]) -> httpx.Response:
+        try:
+            return self._client.post(f"{self.url}{path}", json=body)
+        except httpx.HTTPError as exc:
+            raise LLMError(
+                f"cannot reach Ollama at {self.url} ({exc}). "
+                "Is it running? Start it with `ollama serve`, or set --ollama-url."
+            ) from exc
+
+    def _raise_for_status(self, resp: httpx.Response) -> None:
+        if resp.status_code == 404 and "not found" in resp.text:
+            raise LLMError(
+                f"model {self.model!r} is not available in Ollama at {self.url}. "
+                f"Pull it with `ollama pull {self.model}`, or pick another with --model."
+            )
+        if resp.status_code >= 400:
+            raise LLMError(f"Ollama returned HTTP {resp.status_code}: {resp.text[:300]}")
+
+    def ensure_ready(self) -> None:
+        """Fail fast, before any OCR work, if the server is down or the model is not pulled."""
+        self._raise_for_status(self._post("/api/show", {"model": self.model}))
+
     def chat_json(
         self,
         messages: list[dict[str, Any]],
@@ -70,14 +92,16 @@ class OllamaChat:
         }
         if self.think is not None:
             body["think"] = self.think
-        try:
-            resp = self._client.post(f"{self.url}/api/chat", json=body)
-        except httpx.HTTPError as exc:
-            raise LLMError(f"cannot reach Ollama at {self.url}: {exc}") from exc
+        resp = self._post("/api/chat", body)
         if resp.status_code == 400 and "think" in resp.text and "think" in body:
             # Some models reject the think flag; retry once without it.
             body.pop("think")
-            resp = self._client.post(f"{self.url}/api/chat", json=body)
-        if resp.status_code >= 400:
-            raise LLMError(f"Ollama returned HTTP {resp.status_code}: {resp.text[:300]}")
-        return str(resp.json().get("message", {}).get("content", ""))
+            resp = self._post("/api/chat", body)
+        self._raise_for_status(resp)
+        try:
+            payload = resp.json()
+        except ValueError as exc:
+            raise LLMError(f"Ollama reply was not JSON: {resp.text[:200]!r}") from exc
+        message = payload.get("message") if isinstance(payload, dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        return str(content or "")

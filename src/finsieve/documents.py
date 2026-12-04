@@ -19,14 +19,20 @@ def load_pages(path: str | Path, dpi: int = 200, max_pages: int | None = None) -
     if suffix == ".pdf":
         import pypdfium2 as pdfium
 
-        pdf = pdfium.PdfDocument(str(p))
+        try:
+            pdf = pdfium.PdfDocument(str(p))
+        except pdfium.PdfiumError as exc:
+            raise ValueError(f"cannot read PDF {p.name}: {exc}") from exc
         try:
             n = len(pdf) if max_pages is None else min(len(pdf), max_pages)
             return [pdf[i].render(scale=dpi / 72).to_pil().convert("RGB") for i in range(n)]
         finally:
             pdf.close()
     if suffix in IMAGE_SUFFIXES:
-        img = PILImage.open(p)
+        try:
+            img = PILImage.open(p)
+        except (OSError, PILImage.DecompressionBombError) as exc:
+            raise ValueError(f"cannot read image {p.name}: {exc}") from exc
         pages: list[Image] = []
         for i in range(getattr(img, "n_frames", 1)):
             if max_pages is not None and i >= max_pages:
