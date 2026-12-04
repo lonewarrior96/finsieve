@@ -114,3 +114,19 @@ def test_result_rejects_model_instance_of_the_wrong_type() -> None:
             model="m",
             data=Invoice(),
         )
+
+
+@pytest.mark.parametrize("doc_type", ["bank_statement", "invoice"])
+def test_model_schema_requires_every_key(doc_type: str) -> None:
+    # Without "required", grammar-constrained models may answer {} for every field.
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            if "properties" in node:
+                assert set(node.get("required", [])) == set(node["properties"]), node
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(model_schema(doc_type))  # type: ignore[arg-type]

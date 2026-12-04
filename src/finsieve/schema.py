@@ -83,14 +83,19 @@ RAW_MODELS: dict[DocType, type[_Raw]] = {"bank_statement": RawStatement, "invoic
 
 
 def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
-    """Return the schema with ``$ref``s replaced by their definitions (simpler for grammars)."""
+    """Return the schema with ``$ref``s inlined (simpler for grammars) and all keys required."""
     defs = schema.get("$defs", {})
 
     def walk(node: Any) -> Any:
         if isinstance(node, dict):
             if "$ref" in node:
                 return walk(defs[node["$ref"].split("/")[-1]])
-            return {k: walk(v) for k, v in node.items() if k not in ("$defs", "title", "default")}
+            out = {k: walk(v) for k, v in node.items() if k not in ("$defs", "title", "default")}
+            if isinstance(out.get("properties"), dict):
+                # Every key required (values stay nullable): otherwise grammar-constrained
+                # models may answer {} and skip the field and its source line.
+                out["required"] = list(out["properties"])
+            return out
         if isinstance(node, list):
             return [walk(v) for v in node]
         return node
