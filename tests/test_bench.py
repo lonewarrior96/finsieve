@@ -90,3 +90,14 @@ def test_score_counts_missing_and_extra_rows() -> None:
     assert misses == ["line_items[1]: extra row"]
     right, total, _ = score(truth, {"total": {"value": None}, "line_items": []})
     assert (right, total) == (0, 3)
+
+
+def test_run_reports_missing_data_dir_without_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.bench import main
+
+    with pytest.raises(SystemExit) as exc:
+        main(["run", "--data", str(tmp_path / "nope")])
+    assert exc.value.code == 1
+    assert "bench: error:" in capsys.readouterr().err

@@ -220,9 +220,12 @@ class ExtractionResult(BaseModel):
         if data_cls is None or data is None:
             return values
         if isinstance(data, dict):
-            unknown = sorted(set(data) - set(data_cls.model_fields))
-            if unknown:
-                raise ValueError(f"data has fields that {data_cls.__name__} does not: {unknown}")
+            # Keys of the *other* document type mean a mix-up. Keys neither model knows are
+            # allowed, so results written by a newer finsieve still load.
+            other = Invoice if data_cls is BankStatement else BankStatement
+            foreign = sorted(set(data) & (set(other.model_fields) - set(data_cls.model_fields)))
+            if foreign:
+                raise ValueError(f"data has {other.__name__} fields: {foreign}")
             return {**values, "data": data_cls.model_validate(data)}
         if isinstance(data, BaseModel) and not isinstance(data, data_cls):
             raise ValueError(f"document_type {values['document_type']!r} needs {data_cls.__name__}")

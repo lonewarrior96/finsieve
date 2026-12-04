@@ -168,11 +168,63 @@ def test_cli_ocr_error_exit_1(
     assert "OCR error: cannot reach OCR server" in capsys.readouterr().err
 
 
-def test_cli_corrupt_pdf_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def _server_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        cli, "make_llm", lambda a: OllamaChat(url="http://127.0.0.1:9", client=client(refuse))
+    )
+
+
+def test_cli_corrupt_pdf_exit_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.conftest import GOOD_INVOICE, FakeLLM
+
+    monkeypatch.setattr(cli, "make_llm", lambda a: FakeLLM(GOOD_INVOICE))
     p = tmp_path / "broken.pdf"
     p.write_bytes(b"garbage")
     assert cli.main(["extract", str(p), "--type", "invoice", "--ocr", "rapidocr"]) == 2
     assert "cannot read PDF" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", ["missing.pdf", "notes.docx"])
+def test_cli_bad_input_is_exit_2_even_when_server_is_down(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+) -> None:
+    _server_down(monkeypatch)
+    p = tmp_path / name
+    if name.endswith(".docx"):
+        p.write_text("x")
+    assert cli.main(["extract", str(p), "--type", "invoice"]) == 2
+    assert "ollama" not in capsys.readouterr().err.lower()
+
+
+def test_truncated_image_is_value_error(tmp_path: Path) -> None:
+    import io
+
+    buf = io.BytesIO()
+    Image.new("RGB", (200, 200), "white").save(buf, format="PNG")
+    p = tmp_path / "cut.png"
+    p.write_bytes(buf.getvalue()[: len(buf.getvalue()) // 2])
+    with pytest.raises(ValueError, match="cannot read image"):
+        load_pages(p)
+
+
+def test_rapidocr_engine_failure_is_ocr_error() -> None:
+    from finsieve.ocr.rapid import RapidOcrBackend
+
+    def broken_engine(img: Any) -> Any:
+        raise RuntimeError("onnxruntime exploded")
+
+    with pytest.raises(OcrError, match="RapidOCR failed: onnxruntime exploded"):
+        RapidOcrBackend(engine=broken_engine).read_page(Image.new("RGB", (5, 5)), 1)
+
+
+def test_invalid_ollama_url_is_llm_error() -> None:
+    with pytest.raises(LLMError, match="cannot reach Ollama"):
+        OllamaChat(url="http://[").ensure_ready()
 
 
 @pytest.mark.parametrize("opt", ["--dpi", "--max-pages"])

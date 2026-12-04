@@ -8,6 +8,7 @@ import sys
 from collections.abc import Sequence
 
 from finsieve import __version__
+from finsieve.documents import check_input
 from finsieve.extract import extract
 from finsieve.llm import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, ChatModel, LLMError, OllamaChat
 from finsieve.ocr import BACKENDS, OcrBackend, OcrError, get_backend
@@ -78,6 +79,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     extra: list[ResultWarning] = []
     try:
+        check_input(args.file)
         llm = make_llm(args)
         # Fail before the (slow) OCR step if the model server is down or the model is missing.
         ensure_ready = getattr(llm, "ensure_ready", None)

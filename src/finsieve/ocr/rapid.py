@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from PIL.Image import Image
 
-from finsieve.ocr.base import OcrPage, OcrSpan
+from finsieve.ocr.base import OcrError, OcrPage, OcrSpan
 
 
 class RapidOcrBackend:
@@ -39,8 +39,11 @@ class RapidOcrBackend:
         return self._engine
 
     def read_page(self, image: Image, page: int) -> OcrPage:
-        engine = self._get_engine()
-        result = engine(np.asarray(image.convert("RGB")))
+        try:
+            engine = self._get_engine()
+            result = engine(np.asarray(image.convert("RGB")))
+        except Exception as exc:  # any engine or ONNX Runtime failure
+            raise OcrError(f"RapidOCR failed: {exc}") from exc
         spans: list[OcrSpan] = []
         boxes = getattr(result, "boxes", None)
         txts = getattr(result, "txts", None)

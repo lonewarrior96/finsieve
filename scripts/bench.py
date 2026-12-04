@@ -301,7 +301,12 @@ def same(expected: str | None, got: str | None) -> bool:
 
 
 def score(truth: dict[str, Any], data: dict[str, Any]) -> tuple[int, int, list[str]]:
-    """Return (right, total, misses) for one document. ``data`` is ``result.data`` as a dict."""
+    """Return (right, total, misses) for one document. ``data`` is ``result.data`` as a dict.
+
+    Rows are compared by position, so a dropped or invented row shifts every later row and
+    counts all of them as misses. That is strict on purpose: a statement with a missing row is
+    wrong. Extra rows each count as one miss.
+    """
     rows_key = ROW_KEYS[truth["document_type"]]
     right = total = 0
     misses: list[str] = []
@@ -398,7 +403,14 @@ def main(argv: list[str] | None = None) -> None:
         truth = make_set(args.out, args.n, args.seed)
         print(f"wrote {len(truth)} synthetic documents to {args.out}")
     else:
-        report = run(args.data, args.model, args.ollama_url, args.out)
+        from finsieve.llm import LLMError
+        from finsieve.ocr import OcrError
+
+        try:
+            report = run(args.data, args.model, args.ollama_url, args.out)
+        except (LLMError, OcrError, OSError, ValueError) as exc:
+            print(f"bench: error: {exc}", file=sys.stderr)
+            raise SystemExit(1) from None
         print(json.dumps(report["summary"], indent=2))
 
 

@@ -48,6 +48,35 @@ def test_wrong_types_are_rejected() -> None:
         RawInvoice.model_validate({"total": {"value": {"nested": "object"}}})
 
 
+def test_empty_invoice_result_loads_as_invoice() -> None:
+    # Every field has a default, so without help pydantic picks the first union member.
+    back = ExtractionResult.model_validate(
+        {
+            "document_type": "invoice",
+            "file": "a",
+            "pages": 1,
+            "ocr_backend": "x",
+            "model": "m",
+            "data": {},
+        }
+    )
+    assert isinstance(back.data, Invoice)
+
+
+def test_result_from_a_newer_schema_with_extra_keys_still_loads() -> None:
+    back = ExtractionResult.model_validate(
+        {
+            "document_type": "invoice",
+            "file": "a",
+            "pages": 1,
+            "ocr_backend": "x",
+            "model": "m",
+            "data": {"total": {"value": "1.00"}, "payment_terms": {"value": "net 30"}},
+        }
+    )
+    assert isinstance(back.data, Invoice) and back.data.total.value == "1.00"
+
+
 def test_invoice_result_round_trips_as_invoice() -> None:
     res = ExtractionResult(
         document_type="invoice",
