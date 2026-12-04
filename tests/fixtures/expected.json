@@ -1,0 +1,108 @@
+{
+  "synthetic_statement.pdf": {
+    "bank_name": "Harbourline Savings Bank",
+    "account_holder": "Jordan Q. Example",
+    "account_number": "0012 3456 7890",
+    "period_start": "2026-03-01",
+    "period_end": "2026-03-31",
+    "currency": "USD",
+    "opening_balance": "2500.00",
+    "closing_balance": "4279.69",
+    "transactions": [
+      {
+        "date": "02/03/2026",
+        "description": "Salary - Example Widgets Ltd",
+        "debit": null,
+        "credit": "3200.00",
+        "balance": "5700.00"
+      },
+      {
+        "date": "04/03/2026",
+        "description": "Rent transfer",
+        "debit": "1450.00",
+        "credit": null,
+        "balance": "4250.00"
+      },
+      {
+        "date": "07/03/2026",
+        "description": "Grocery store 114",
+        "debit": "86.40",
+        "credit": null,
+        "balance": "4163.60"
+      },
+      {
+        "date": "11/03/2026",
+        "description": "Utility bill - water",
+        "debit": "42.15",
+        "credit": null,
+        "balance": "4121.45"
+      },
+      {
+        "date": "15/03/2026",
+        "description": "Refund - online shop",
+        "debit": null,
+        "credit": "19.99",
+        "balance": "4141.44"
+      },
+      {
+        "date": "18/03/2026",
+        "description": "Card payment - cafe",
+        "debit": "6.75",
+        "credit": null,
+        "balance": "4134.69"
+      },
+      {
+        "date": "22/03/2026",
+        "description": "Transfer from savings",
+        "debit": null,
+        "credit": "300.00",
+        "balance": "4434.69"
+      },
+      {
+        "date": "27/03/2026",
+        "description": "Phone plan",
+        "debit": "35.00",
+        "credit": null,
+        "balance": "4399.69"
+      },
+      {
+        "date": "30/03/2026",
+        "description": "ATM withdrawal",
+        "debit": "120.00",
+        "credit": null,
+        "balance": "4279.69"
+      }
+    ]
+  },
+  "synthetic_invoice.pdf": {
+    "seller": "Bluefinch Design Studio",
+    "buyer": "Acme Example Co.",
+    "invoice_number": "INV-2026-0042",
+    "invoice_date": "2026-04-10",
+    "due_date": "2026-05-10",
+    "currency": "EUR",
+    "line_items": [
+      {
+        "description": "Logo design",
+        "quantity": "1",
+        "unit_price": "450.00",
+        "amount": "450.00"
+      },
+      {
+        "description": "Business cards (box)",
+        "quantity": "3",
+        "unit_price": "25.50",
+        "amount": "76.50"
+      },
+      {
+        "description": "Website banner set",
+        "quantity": "2",
+        "unit_price": "120.00",
+        "amount": "240.00"
+      }
+    ],
+    "subtotal": "766.50",
+    "tax": "153.30",
+    "total": "919.80"
+  }
+}
