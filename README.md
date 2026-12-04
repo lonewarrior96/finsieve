@@ -39,7 +39,9 @@ input or bad options.
 
 ## Example output
 
-From `tests/fixtures/synthetic_invoice.pdf` (a made-up invoice), shortened. `bbox` is the box
+A real run with `qwen3.5:4b` on `tests/fixtures/synthetic_invoice.pdf` (a made-up invoice),
+shortened. The model returned the total as the number `919.8`, so `raw` is `919.8`; `text`
+shows what is printed on the page. `bbox` is the box
 of the OCR line the value came from, as fractions of the page (x0, y0, x1, y1).
 
 ```jsonc
@@ -67,8 +69,8 @@ of the OCR line the value came from, as fractions of the page (x0, y0, x1, y1).
       "source": { "page": 1, "bbox": [0.0824, 0.1064, 0.7486, 0.1225], "text": "12 Imaginary Lane, Faketown | Invoice date: 10 Apr 2026", "line_id": "p1-l3" }
     },
     "total": {
-      "value": "919.80",
-      "raw": "919.80",
+      "value": "919.8",
+      "raw": "919.8",
       "source": { "page": 1, "bbox": [0.6349, 0.3417, 0.9105, 0.3574], "text": "Total due | 919.80", "line_id": "p1-l12" }
     },
     "line_items": [ { "description": {}, "quantity": {}, "unit_price": {}, "amount": {} } ]
@@ -83,7 +85,8 @@ of the OCR line the value came from, as fractions of the page (x0, y0, x1, y1).
 }
 ```
 
-- Amounts are decimal strings (`"1234.50"`), dates ISO 8601, currency a 3-letter code.
+- Amounts are exact decimal strings (`"1234.5"`, `"1234.50"`), never floats; dates are ISO
+  8601; currency is a 3-letter code.
   `raw` keeps what the model read. If a value cannot be normalised, `value` is `null` and a
   warning says why.
 - Debits and credits are positive numbers in their own fields.
@@ -114,8 +117,16 @@ Other warning codes: `unparsed_value`, `missing_source`, `unknown_source_line`, 
 ## Accuracy (synthetic documents only)
 
 <!-- accuracy:start -->
-Not measured yet for this version: the run is pending. Use the commands below to measure it
-yourself.
+Model `qwen3.5:4b` through Ollama, RapidOCR, default settings, on an Apple-silicon Mac, 20 synthetic documents (`--n 10 --seed 7`):
+
+| Documents | Count | Field accuracy | Fully correct | With a failed check | Mean time |
+|---|---|---|---|---|---|
+| Bank statements | 10 | 100.0% (825/825) | 10/10 | 0 | 42.7 s |
+| Invoices | 10 | 99.6% (273/274) | 9/10 | 1 | 19.4 s |
+| All | 20 | 99.9% (1098/1099) | 19/20 | 1 | 31.0 s |
+
+Field accuracy counts every header field and every table cell; table rows are compared by position, so one dropped row counts every later row as wrong. The one error (a
+quantity read as 6 instead of 9) was flagged by the `line_item_arithmetic` check.
 <!-- accuracy:end -->
 
 These numbers come from clean, digitally generated synthetic PDFs. They are **not** a measure
