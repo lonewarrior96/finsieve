@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import numpy as np
@@ -23,9 +24,18 @@ class RapidOcrBackend:
         if self._engine is None:
             from rapidocr import RapidOCR  # imported lazily: model load takes a moment
 
-            # RapidOCR logs every model load at INFO on its own stderr handler.
-            params = {"Global.log_level": "warning"} if self.quiet else None
-            self._engine = RapidOCR(params=params)
+            # RapidOCR logs model loading at INFO on its own stderr handler, in the constructor
+            # or on first use depending on the version, and its constructor resets the level.
+            # When quiet: mute it while it is built, then keep only warnings and errors.
+            rlog = logging.getLogger("RapidOCR")
+            muted = rlog.disabled
+            rlog.disabled = self.quiet or muted
+            try:
+                self._engine = RapidOCR()
+            finally:
+                rlog.disabled = muted
+            if self.quiet:
+                rlog.setLevel(logging.WARNING)
         return self._engine
 
     def read_page(self, image: Image, page: int) -> OcrPage:
